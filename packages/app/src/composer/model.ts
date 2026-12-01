@@ -1,3 +1,4 @@
+import { nextPromptSuggestion } from "@/composer/suggestion"
 import { ImagePreview } from "@opencode/ui/image-preview"
 import { useDialog } from "@opencode/ui/context/dialog"
 import type { ReferenceInfo } from "@opencode/client/promise"
@@ -119,6 +120,9 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
 
     if (adapter.working() || (options?.queue?.count() ?? 0) > 0)
       return language.t("ui.promptInput.placeholder.followUp", { slash: "/", at: "@" })
+
+    const suggestion = nextPromptSuggestion()
+    if (suggestion) return `${suggestion}  ⇥ Tab`
 
     return language.t("ui.promptInput.placeholder.normal", { slash: "/", at: "@" })
   }

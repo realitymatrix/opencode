@@ -1,3 +1,4 @@
+import { nextPromptSuggestion, setNextPromptSuggestion } from "@/composer/suggestion"
 import { Predicate } from "effect"
 import { createEffect, createMemo, createSignal, on, onCleanup, untrack, type Accessor } from "solid-js"
 import { unwrap } from "solid-js/store"
@@ -517,6 +518,23 @@ export function createComposerEditor(input: {
     }
 
     if (handled) return true
+
+    // Tab in an empty composer takes the greyed-out suggested next prompt as real text.
+    const suggestion = nextPromptSuggestion()
+    if (
+      suggestion &&
+      event.key === "Tab" &&
+      !event.shiftKey &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      draft.state.prompt.every((part) => "content" in part && part.content.length === 0)
+    ) {
+      event.preventDefault()
+      setNextPromptSuggestion(undefined)
+      draft.setPrompt([{ type: "text", content: suggestion, start: 0, end: suggestion.length }], suggestion.length)
+      return true
+    }
 
     // The suggestion lists don't page, and a page key must not move the caret out of the query or page the timeline.
     if (

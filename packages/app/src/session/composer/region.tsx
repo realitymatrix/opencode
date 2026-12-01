@@ -6,7 +6,7 @@ import { isScrollKeyTarget, scrollKey, scrollKeyOwner } from "@opencode/ui/scrol
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { useNavigate } from "@solidjs/router"
 import { Match } from "effect"
-import { createEffect, createMemo, on, onCleanup, onMount, Show, type Accessor } from "solid-js"
+import { createEffect, createMemo, on, onCleanup, onMount, Show, untrack, type Accessor } from "solid-js"
 import { Composer } from "@/composer/composer"
 import { VoiceComposer } from "@/voice/composer"
 import { useComposerState } from "@/composer/persistence"
@@ -36,6 +36,7 @@ import type { SessionTimelineInteraction } from "../timeline/interaction"
 import { createSessionRevert } from "../revert"
 import { useSessionFork } from "../fork"
 import { selectSuggestedNextPrompt } from "../session-domain"
+import { setNextPromptSuggestion } from "@/composer/suggestion"
 import { SessionComposerRegion } from "./session-composer-region"
 import { createSessionComposerController, type SessionComposerController } from "./controller"
 import { SessionQueuePanel } from "./queue-panel"
@@ -288,30 +289,36 @@ export function createActiveSessionRegion(input: {
     }),
   )
 
-  // When a reply ends with a "Next: ..." line, put that suggestion in the empty composer, ready to send or edit.
+  // When a reply ends with a "Next: ..." line, offer it greyed out in the empty composer; Tab makes it real text.
+  // Only a reply that finishes while the session is open counts, so opening an old session offers nothing.
+  // The final text can land after the session stops working, so keep watching the messages until it does.
   const suggested = new Set<string>()
+  let awaiting: string | undefined
 
-  onCleanup(
-    location().event.on("session.idle", (event) => {
-      const sessionID = input.session.identity.params.id
+  createEffect(on(() => input.session.identity.params.id, () => setNextPromptSuggestion(undefined)))
+  onCleanup(() => setNextPromptSuggestion(undefined))
 
-      if (!sessionID || event.data.sessionID !== sessionID) return
+  createEffect(() => {
+    const sessionID = input.session.identity.params.id
+    const working = input.session.data.working()
+    const messages = input.session.history.messages()
 
-      const next = selectSuggestedNextPrompt(input.session.history.messages())
+    if (!sessionID) return
+    if (working) {
+      awaiting = sessionID
+      untrack(() => setNextPromptSuggestion(undefined))
+      return
+    }
+    if (awaiting !== sessionID) return
 
-      if (!next || suggested.has(next.messageID)) return
-      suggested.add(next.messageID)
+    const next = selectSuggestedNextPrompt(messages)
 
-      if (
-        !prompt.ready() ||
-        !prompt.current().every((part) => part.type === "text" && part.content.length === 0) ||
-        prompt.context.items().length > 0
-      )
-        return
+    if (!next || suggested.has(next.messageID)) return
+    suggested.add(next.messageID)
+    awaiting = undefined
 
-      prompt.set([{ type: "text", content: next.text, start: 0, end: next.text.length }], next.text.length)
-    }),
-  )
+    untrack(() => setNextPromptSuggestion(next.text))
+  })
 
   const notifyFailed = () => {
     showToast({ title: language.t("common.requestFailed") })

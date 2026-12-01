@@ -1137,10 +1137,14 @@ export function AssistantTextContent(props: {
   const copy = createCopyFeedback()
 
   return (
-    <Show when={props.text}>
+    <Show when={withoutNextPromptLine(props.text)}>
       <div data-component="text-part" data-timeline-part-id={props.id}>
         <div data-slot="text-part-body">
-          <PacedMarkdown text={props.text} cacheKey={props.id} streaming={props.message.time.completed === undefined} />
+          <PacedMarkdown
+            text={withoutNextPromptLine(props.text)}
+            cacheKey={props.id}
+            streaming={props.message.time.completed === undefined}
+          />
         </div>
         <Show when={sources()} fallback={<Show when={props.showCopy}>{copyFooter()}</Show>}>
           {(value) => (
@@ -1296,4 +1300,11 @@ export function AssistantReasoningContent(props: {
       </BasicTool>
     </div>
   )
+}
+
+// The "Next: ..." line a reply ends with is offered in the composer instead, so the reply never shows it.
+const NEXT_PROMPT_LINE = /\n?^[ \t]*[*_]*Next:?[*_]*:?[*_]*(?:[ \t].*)?$/gim
+
+function withoutNextPromptLine(text: string) {
+  return text.replace(NEXT_PROMPT_LINE, "").trimEnd()
 }

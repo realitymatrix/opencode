@@ -36,15 +36,15 @@ const NEXT_LINE = /^\s*[*_]*Next:?[*_]*:?[*_]*\s+(.+?)\s*$/gim
 
 /**
  * The prompt the model suggested sending next: the last "Next: ..." line of the newest assistant reply, if that reply
- * is the end of the session so far.
+ * is the end of the session so far. The idle marker that closes a run does not count as a message here.
  */
 export function selectSuggestedNextPrompt(messages: SessionMessageInfo[]) {
-  const message = messages.at(-1)
+  const message = messages.findLast((item) => item.type !== "idle")
 
   if (message?.type !== "assistant") return
 
   const text = message.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n")
-  const suggestion = [...text.matchAll(NEXT_LINE)].at(-1)?.[1]?.replace(/[*_`]+$/, "").trim()
+  const suggestion = [...text.matchAll(NEXT_LINE)].at(-1)?.[1]?.replace(/[*_`]+$/, "").trim().replace(/^<(.+)>$/, "$1").trim()
 
   return suggestion ? { messageID: message.id, text: suggestion } : undefined
 }
