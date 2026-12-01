@@ -35,6 +35,7 @@ import { syncPromptModel } from "../session-model-helpers"
 import type { SessionTimelineInteraction } from "../timeline/interaction"
 import { createSessionRevert } from "../revert"
 import { useSessionFork } from "../fork"
+import { selectSuggestedNextPrompt } from "../session-domain"
 import { SessionComposerRegion } from "./session-composer-region"
 import { createSessionComposerController, type SessionComposerController } from "./controller"
 import { SessionQueuePanel } from "./queue-panel"
@@ -284,6 +285,31 @@ export function createActiveSessionRegion(input: {
           return
         }
       }
+    }),
+  )
+
+  // When a reply ends with a "Next: ..." line, put that suggestion in the empty composer, ready to send or edit.
+  const suggested = new Set<string>()
+
+  onCleanup(
+    location().event.on("session.idle", (event) => {
+      const sessionID = input.session.identity.params.id
+
+      if (!sessionID || event.data.sessionID !== sessionID) return
+
+      const next = selectSuggestedNextPrompt(input.session.history.messages())
+
+      if (!next || suggested.has(next.messageID)) return
+      suggested.add(next.messageID)
+
+      if (
+        !prompt.ready() ||
+        !prompt.current().every((part) => part.type === "text" && part.content.length === 0) ||
+        prompt.context.items().length > 0
+      )
+        return
+
+      prompt.set([{ type: "text", content: next.text, start: 0, end: next.text.length }], next.text.length)
     }),
   )
 

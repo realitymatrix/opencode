@@ -31,3 +31,20 @@ export function selectVisibleSessionUserMessages(messages: SessionMessageUser[],
 
   return messages.filter((message) => message.id < revertMessageID)
 }
+
+const NEXT_LINE = /^\s*[*_]*Next:?[*_]*:?[*_]*\s+(.+?)\s*$/gim
+
+/**
+ * The prompt the model suggested sending next: the last "Next: ..." line of the newest assistant reply, if that reply
+ * is the end of the session so far.
+ */
+export function selectSuggestedNextPrompt(messages: SessionMessageInfo[]) {
+  const message = messages.at(-1)
+
+  if (message?.type !== "assistant") return
+
+  const text = message.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n")
+  const suggestion = [...text.matchAll(NEXT_LINE)].at(-1)?.[1]?.replace(/[*_`]+$/, "").trim()
+
+  return suggestion ? { messageID: message.id, text: suggestion } : undefined
+}
