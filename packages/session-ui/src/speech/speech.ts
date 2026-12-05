@@ -21,16 +21,26 @@ const STORAGE_KEY = "opencode.speech"
 export const SPEECH_DEFAULTS: SpeechSettings = {
   url: "http://127.0.0.1:8880",
   model: "piper",
-  voiceRu: "ru_RU-irina-medium",
-  voiceEn: "en_US-lessac-medium",
+  voiceRu: "ru_RU-dmitri-medium",
+  voiceEn: "en_US-ryan-high",
   speed: 1,
   autoRead: false,
+}
+
+// Voices earlier builds defaulted to: saved settings that still hold them move to the current defaults.
+const OLD_DEFAULTS: Partial<Record<keyof SpeechSettings, string>> = {
+  voiceRu: "ru_RU-irina-medium",
+  voiceEn: "en_US-lessac-medium",
 }
 
 function load(): SpeechSettings {
   try {
     const raw = globalThis.localStorage?.getItem(STORAGE_KEY)
-    return raw ? { ...SPEECH_DEFAULTS, ...JSON.parse(raw) } : { ...SPEECH_DEFAULTS }
+    if (!raw) return { ...SPEECH_DEFAULTS }
+    const saved = JSON.parse(raw) as Partial<SpeechSettings>
+    for (const [key, old] of Object.entries(OLD_DEFAULTS) as [keyof SpeechSettings, string][])
+      if (saved[key] === old) delete saved[key]
+    return { ...SPEECH_DEFAULTS, ...saved }
   } catch {
     return { ...SPEECH_DEFAULTS }
   }
@@ -53,6 +63,25 @@ export function setSpeechSettings(patch: Partial<SpeechSettings>) {
     globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(next))
   } catch {}
   if (patch.autoRead === false) stopSpeaking()
+}
+
+/**
+ * Sent to the model with each prompt while auto-read is on (not shown in the message): replies meant to be heard
+ * read better as plain conversation than as markdown.
+ */
+export const SPOKEN_REPLY_INSTRUCTION = [
+  "<system-reminder>",
+  "The user listens to your replies through text-to-speech. Write the reply to them as natural spoken conversation:",
+  "plain sentences in the user's language, no markdown headings, bullet lists, tables or bold, no emoji, and no raw",
+  "URLs, file paths or code in the prose. Say numbers and symbols the way a person would say them aloud. Keep it",
+  "concise. If code or a command is truly needed, put it in a fenced code block after the spoken part (it is not read",
+  "aloud) and mention it in words. This changes only how you write, not what you do.",
+  "</system-reminder>",
+].join("\n")
+
+/** The instruction to append to a prompt's model text, or "" when auto-read is off. */
+export function spokenReplyInstruction() {
+  return state.settings().autoRead ? SPOKEN_REPLY_INSTRUCTION : ""
 }
 
 // ---- What gets read ----
@@ -266,4 +295,75 @@ if (typeof document !== "undefined") {
     },
     true,
   )
+}
+
+// ---- Saving a reply ----
+
+// Silence between sentences in a saved reply, in seconds.
+const GAP = 0.25
+
+type Wav = { fmt: Uint8Array; rate: number; blockAlign: number; data: Uint8Array }
+
+function parseWav(bytes: Uint8Array): Wav {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const tag = (at: number) => String.fromCharCode(...bytes.subarray(at, at + 4))
+  if (tag(0) !== "RIFF" || tag(8) !== "WAVE") throw new Error("speech server: not a WAV file")
+  let fmt: Uint8Array | undefined
+  let data: Uint8Array | undefined
+  for (let at = 12; at + 8 <= bytes.length; ) {
+    const size = view.getUint32(at + 4, true)
+    const body = bytes.subarray(at + 8, Math.min(at + 8 + size, bytes.length))
+    if (tag(at) === "fmt ") fmt = body
+    if (tag(at) === "data") data = body
+    at += 8 + size + (size & 1)
+  }
+  if (!fmt || !data) throw new Error("speech server: WAV without fmt or data")
+  const f = new DataView(fmt.buffer, fmt.byteOffset, fmt.byteLength)
+  return { fmt, rate: f.getUint32(4, true), blockAlign: f.getUint16(12, true), data }
+}
+
+/** Joins WAV clips of one format into one WAV, with a short silence between them. */
+export function joinWavs(clips: Uint8Array[]): Uint8Array<ArrayBuffer> {
+  const wavs = clips.map(parseWav)
+  const first = wavs[0]
+  if (!first) throw new Error("nothing to join")
+  const same = (w: Wav) => w.fmt.length === first.fmt.length && w.fmt.every((b, i) => b === first.fmt[i])
+  if (!wavs.every(same)) throw new Error("the voices' audio formats differ")
+  const gap = Math.round(first.rate * GAP) * first.blockAlign
+  const dataSize = wavs.reduce((n, w) => n + w.data.length, 0) + gap * (wavs.length - 1)
+  const out = new Uint8Array(12 + 8 + first.fmt.length + 8 + dataSize)
+  const view = new DataView(out.buffer)
+  const put = (at: number, s: string) => [...s].forEach((c, i) => (out[at + i] = c.charCodeAt(0)))
+  put(0, "RIFF")
+  view.setUint32(4, out.length - 8, true)
+  put(8, "WAVE")
+  put(12, "fmt ")
+  view.setUint32(16, first.fmt.length, true)
+  out.set(first.fmt, 20)
+  let at = 20 + first.fmt.length
+  put(at, "data")
+  view.setUint32(at + 4, dataSize, true)
+  at += 8
+  wavs.forEach((w, i) => {
+    if (i > 0) at += gap // zeros: silence for PCM
+    out.set(w.data, at)
+    at += w.data.length
+  })
+  return out
+}
+
+/** Speaks a whole reply part and saves it as a WAV file. */
+export async function downloadReply(markdown: string, name = "reply") {
+  const list = sentences(speakableText(markdown))
+  if (list.length === 0) return
+  const clips = await Promise.all(list.map((text) => fetchClip(text).then((b) => b.arrayBuffer())))
+  const wav = joinWavs(clips.map((b) => new Uint8Array(b)))
+  const url = URL.createObjectURL(new Blob([wav], { type: "audio/wav" }))
+  const link = document.createElement("a")
+  link.href = url
+  link.download = `${name}.wav`
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }

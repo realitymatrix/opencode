@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test"
-import { SPEECH_DEFAULTS, sentences, speakableText, voiceFor } from "./speech"
+import {
+  SPEECH_DEFAULTS,
+  SPOKEN_REPLY_INSTRUCTION,
+  joinWavs,
+  sentences,
+  setSpeechSettings,
+  speakableText,
+  spokenReplyInstruction,
+  voiceFor,
+} from "./speech"
 
 describe("speakableText", () => {
   test("drops code blocks, the Next line and markdown symbols", () => {
@@ -54,4 +63,56 @@ describe("voiceFor", () => {
     expect(voiceFor("Сервер работает.", SPEECH_DEFAULTS)).toBe(SPEECH_DEFAULTS.voiceRu)
     expect(voiceFor("The server runs.", SPEECH_DEFAULTS)).toBe(SPEECH_DEFAULTS.voiceEn)
   })
+})
+
+function wav(samples: number[], rate = 22050) {
+  const out = new Uint8Array(44 + samples.length * 2)
+  const v = new DataView(out.buffer)
+  const put = (at: number, s: string) => [...s].forEach((c, i) => (out[at + i] = c.charCodeAt(0)))
+  put(0, "RIFF")
+  v.setUint32(4, out.length - 8, true)
+  put(8, "WAVE")
+  put(12, "fmt ")
+  v.setUint32(16, 16, true)
+  v.setUint16(20, 1, true)
+  v.setUint16(22, 1, true)
+  v.setUint32(24, rate, true)
+  v.setUint32(28, rate * 2, true)
+  v.setUint16(32, 2, true)
+  v.setUint16(34, 16, true)
+  put(36, "data")
+  v.setUint32(40, samples.length * 2, true)
+  samples.forEach((s, i) => v.setInt16(44 + i * 2, s, true))
+  return out
+}
+
+describe("joinWavs", () => {
+  test("concatenates the data with a quarter second of silence between clips", () => {
+    const out = joinWavs([wav([1, 2]), wav([3])])
+    const v = new DataView(out.buffer)
+    const gap = Math.round(22050 * 0.25)
+    expect(v.getUint32(40, true)).toBe((3 + gap) * 2)
+    expect(v.getUint32(4, true)).toBe(out.length - 8)
+    expect(v.getInt16(44, true)).toBe(1)
+    expect(v.getInt16(46, true)).toBe(2)
+    expect(v.getInt16(48, true)).toBe(0)
+    expect(v.getInt16(48 + gap * 2, true)).toBe(3)
+  })
+
+  test("refuses clips of different formats", () => {
+    expect(() => joinWavs([wav([1]), wav([1], 16000)])).toThrow()
+  })
+})
+
+test("spoken-reply instruction follows auto-read", () => {
+  setSpeechSettings({ autoRead: false })
+  expect(spokenReplyInstruction()).toBe("")
+  setSpeechSettings({ autoRead: true })
+  expect(spokenReplyInstruction()).toBe(SPOKEN_REPLY_INSTRUCTION)
+  setSpeechSettings({ autoRead: false })
+})
+
+test("male voices are the defaults", () => {
+  expect(SPEECH_DEFAULTS.voiceRu).toBe("ru_RU-dmitri-medium")
+  expect(SPEECH_DEFAULTS.voiceEn).toBe("en_US-ryan-high")
 })

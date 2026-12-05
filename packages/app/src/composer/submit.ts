@@ -13,6 +13,7 @@ import type {
   ComposerSubmissionHandle,
 } from "./adapter"
 import { buildPromptRequest, commentMentions, noteComment, quoteComment } from "./request"
+import { spokenReplyInstruction } from "@opencode/session-ui/speech"
 import { getDirectory, getFilename } from "@opencode/util/path"
 import { setCursorPosition } from "./editor/dom"
 import { blobDataUrl, resolveBlobUrl } from "@/runtime/persistence/drafts"
@@ -1022,7 +1023,7 @@ async function buildSubmissionRequest(session: ComposerSession, value: ComposerS
 
   const mentions = commentMentions(value.context)
 
-  return buildPromptRequest({
+  const request = buildPromptRequest({
     prompt: value.prompt,
     context: value.context,
     images,
@@ -1030,6 +1031,10 @@ async function buildSubmissionRequest(session: ComposerSession, value: ComposerS
     sessionDirectory: session.directory,
     existingMentions: mentions.length > 0 ? await existingMentions(session, mentions) : undefined,
   })
+  // With auto-read on, the model is asked for a reply that reads well aloud. Only the model sees it: the message
+  // shows `displayText`.
+  const spoken = spokenReplyInstruction()
+  return spoken ? { ...request, text: request.text ? `${request.text}\n\n${spoken}` : spoken } : request
 }
 
 // A comment's `@word` may be plain text such as `@here`, and the server rejects a prompt that attaches a missing

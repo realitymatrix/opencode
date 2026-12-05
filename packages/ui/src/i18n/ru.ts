@@ -190,6 +190,7 @@ export const dict = {
   "ui.message.forkMessage": "Ответвить в новую сессию",
   "ui.message.revertMessage": "Сбросить до этого момента",
   "ui.message.copyResponse": "Копировать ответ",
+  "ui.message.downloadAudio": "Скачать аудио",
   "ui.message.readAloud": "Прочитать вслух",
   "ui.message.stopReading": "Остановить чтение",
   "ui.message.copied": "Скопировано!",

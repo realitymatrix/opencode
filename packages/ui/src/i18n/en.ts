@@ -376,6 +376,7 @@ const source = {
   "ui.message.voice": "Voice",
   "ui.message.deletePending": "Delete",
   "ui.message.copyResponse": "Copy response",
+  "ui.message.downloadAudio": "Download audio",
   "ui.message.readAloud": "Read aloud",
   "ui.message.stopReading": "Stop reading",
   "ui.message.copyOutput": "Copy output",

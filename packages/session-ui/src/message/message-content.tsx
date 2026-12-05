@@ -86,7 +86,7 @@ import {
   type PacedTextEvent,
 } from "./paced-text-machine"
 import { createCopyFeedback, writeClipboard } from "../components/copy"
-import { followPart, speakingPart, speechSettings, toggleReadAloud } from "../speech/speech"
+import { downloadReply, followPart, speakingPart, speechSettings, toggleReadAloud } from "../speech/speech"
 
 type MetaItem = { label: string; variant?: boolean }
 
@@ -1142,6 +1142,7 @@ export function AssistantTextContent(props: {
     followPart(props.id, props.text, props.message.time.completed !== undefined)
   })
   const reading = () => speakingPart() === props.id
+  const [saving, setSaving] = createSignal(false)
 
   const copy = createCopyFeedback()
 
@@ -1196,6 +1197,22 @@ export function AssistantTextContent(props: {
             onClick={() => toggleReadAloud(props.id, props.text)}
             aria-label={i18n.t(reading() ? "ui.message.stopReading" : "ui.message.readAloud")}
             aria-pressed={reading()}
+          />
+        </Tooltip>
+        <Tooltip appearance="compact" value={i18n.t("ui.message.downloadAudio")} placement="top" gutter={4}>
+          <IconButton
+            icon={<Icon name="download" />}
+            size="small"
+            variant="ghost-muted"
+            disabled={saving()}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              setSaving(true)
+              void downloadReply(props.text, `reply-${props.id}`)
+                .catch((e) => console.warn("download audio:", e))
+                .finally(() => setSaving(false))
+            }}
+            aria-label={i18n.t("ui.message.downloadAudio")}
           />
         </Tooltip>
         <Show when={meta().length > 0}>
