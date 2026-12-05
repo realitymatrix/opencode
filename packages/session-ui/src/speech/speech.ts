@@ -89,17 +89,24 @@ export const SPOKEN_REPLY_INSTRUCTION = [
   "URLs, file paths, command-line flags or code in the prose, and no symbols a speech engine would spell out (double",
   "dashes, slashes, arrows, underscores, backticks). Say numbers and symbols the way a person would say them aloud. Keep it",
   "concise. If code or a command is truly needed, put it in a fenced code block after the spoken part (it is not read",
-  "aloud) and mention it in words.",
-  "Write the whole reply in the language of the user's latest message, and only that language: each language is read by",
-  "a different voice, so a mixed reply switches voices mid-sentence. Translate foreign titles and terms, or write foreign",
-  "names in that language's script (in Russian: Канье Уэст, Бордс оф Канада), rather than leaving words in another language.",
-  "This changes only how you write, not what you do.",
+  "aloud) and mention it in words. This changes only how you write, not what you do.",
   "</system-reminder>",
 ].join("\n")
 
-/** The instruction to append to a prompt's model text, or "" when auto-read is off. */
+/** Sent with every prompt: a reply in one language reads cleanly and is read aloud by one voice. */
+export const SAME_LANGUAGE_INSTRUCTION = [
+  "<system-reminder>",
+  "Write the whole reply in the language of the user's latest message, and only that language; don't mix languages in",
+  "one reply. Translate foreign titles and terms, or write foreign names in that language's script (in Russian: Канье",
+  "Уэст, Бордс оф Канада), rather than leaving words in another language. Code, commands and file paths stay as they are.",
+  "</system-reminder>",
+].join("\n")
+
+/** The instructions to append to a prompt's model text: the language rule always, spoken style while auto-read is on. */
 export function spokenReplyInstruction() {
-  return state.settings().autoRead ? SPOKEN_REPLY_INSTRUCTION : ""
+  return state.settings().autoRead
+    ? `${SAME_LANGUAGE_INSTRUCTION}\n\n${SPOKEN_REPLY_INSTRUCTION}`
+    : SAME_LANGUAGE_INSTRUCTION
 }
 
 // ---- What gets read ----

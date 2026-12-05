@@ -1031,8 +1031,8 @@ async function buildSubmissionRequest(session: ComposerSession, value: ComposerS
     sessionDirectory: session.directory,
     existingMentions: mentions.length > 0 ? await existingMentions(session, mentions) : undefined,
   })
-  // With auto-read on, the model is asked for a reply that reads well aloud. Only the model sees it: the message
-  // shows `displayText`.
+  // The model is asked to reply in the prompt's language, and with auto-read on, in a style that reads well aloud.
+  // Only the model sees it: the message shows `displayText`.
   const spoken = spokenReplyInstruction()
   return spoken ? { ...request, text: request.text ? `${request.text}\n\n${spoken}` : spoken } : request
 }

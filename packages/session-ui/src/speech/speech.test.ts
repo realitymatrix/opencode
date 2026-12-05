@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import {
+  SAME_LANGUAGE_INSTRUCTION,
   SPEECH_DEFAULTS,
   SPOKEN_REPLY_INSTRUCTION,
   joinWavs,
@@ -104,11 +105,12 @@ describe("joinWavs", () => {
   })
 })
 
-test("spoken-reply instruction follows auto-read", () => {
+test("the language rule always goes, the spoken style only with auto-read", () => {
   setSpeechSettings({ autoRead: false })
-  expect(spokenReplyInstruction()).toBe("")
+  expect(spokenReplyInstruction()).toBe(SAME_LANGUAGE_INSTRUCTION)
   setSpeechSettings({ autoRead: true })
-  expect(spokenReplyInstruction()).toBe(SPOKEN_REPLY_INSTRUCTION)
+  expect(spokenReplyInstruction()).toContain(SAME_LANGUAGE_INSTRUCTION)
+  expect(spokenReplyInstruction()).toContain(SPOKEN_REPLY_INSTRUCTION)
   setSpeechSettings({ autoRead: false })
 })
 
