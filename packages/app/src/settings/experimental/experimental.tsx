@@ -124,6 +124,23 @@ const SpeechSection: Component = () => {
     />
   )
 
+  // A number setting picked from a list; "default" stands for null (the voice's own).
+  const pick = (
+    key: "expressiveness" | "rhythm" | "wordPause" | "sentencePause",
+    options: string[],
+    label: (v: string) => string,
+  ) => (
+    <Select
+      options={options}
+      current={speechSettings()[key] === null ? "default" : String(speechSettings()[key])}
+      label={(v) => (v === "default" ? language.t("speech.settings.voiceDefault") : label(v))}
+      onSelect={(v) => v && setSpeechSettings({ [key]: v === "default" ? null : Number(v) } as Partial<SpeechSettings>)}
+      placement="bottom-end"
+      gutter={6}
+    />
+  )
+  const seconds = (v: string) => `${v} ${language.t("speech.settings.seconds")}`
+
   return (
     <div class="settings-section">
       <h3 class="settings-section-title">{language.t("speech.settings.title")}</h3>
@@ -157,6 +174,18 @@ const SpeechSection: Component = () => {
             placement="bottom-end"
             gutter={6}
           />
+        </SettingsRow>
+        <SettingsRow title={language.t("speech.settings.expressiveness.title")} description={language.t("speech.settings.expressiveness.description")}>
+          {pick("expressiveness", ["default", "0.2", "0.4", "0.667", "0.8", "1"], (v) => v)}
+        </SettingsRow>
+        <SettingsRow title={language.t("speech.settings.rhythm.title")} description={language.t("speech.settings.rhythm.description")}>
+          {pick("rhythm", ["default", "0.2", "0.5", "0.8", "1", "1.3"], (v) => v)}
+        </SettingsRow>
+        <SettingsRow title={language.t("speech.settings.wordPause.title")} description={language.t("speech.settings.wordPause.description")}>
+          {pick("wordPause", ["default", "0", "0.05", "0.1", "0.2", "0.3"], seconds)}
+        </SettingsRow>
+        <SettingsRow title={language.t("speech.settings.sentencePause.title")} description={language.t("speech.settings.sentencePause.description")}>
+          {pick("sentencePause", ["0", "0.2", "0.35", "0.5", "0.8", "1.2"], seconds)}
         </SettingsRow>
       </SettingsList>
     </div>

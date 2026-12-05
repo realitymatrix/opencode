@@ -13,6 +13,14 @@ export type SpeechSettings = {
   voiceRu: string
   voiceEn: string
   speed: number
+  /** Intonation variation (Piper's noise_scale); null keeps the voice's own. */
+  expressiveness: number | null
+  /** Rhythm variation (noise_w); null keeps the voice's own. */
+  rhythm: number | null
+  /** Extra silence after each word, in seconds; null lets the server pick (more when slower). */
+  wordPause: number | null
+  /** Silence before each sentence after the first, in seconds at speed 1. */
+  sentencePause: number
   autoRead: boolean
 }
 
@@ -24,6 +32,10 @@ export const SPEECH_DEFAULTS: SpeechSettings = {
   voiceRu: "ru_RU-dmitri-medium",
   voiceEn: "en_US-ryan-high",
   speed: 1,
+  expressiveness: null,
+  rhythm: null,
+  wordPause: null,
+  sentencePause: 0.35,
   autoRead: false,
 }
 
@@ -159,8 +171,6 @@ export function voiceFor(sentence: string, settings: SpeechSettings) {
 
 type Clip = { text: string; audio?: Promise<Blob> }
 
-// Silence before each sentence after the first, in seconds at speed 1.
-const SENTENCE_PAUSE = 0.35
 let playedOne = false
 
 let queue: Clip[] = []
@@ -186,7 +196,17 @@ function fetchClip(text: string): Promise<Blob> {
   return fetch(`${s.url.replace(/\/+$/, "")}/v1/audio/speech`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ model: s.model, voice: voiceFor(text, s), input: text, speed: s.speed, response_format: "wav" }),
+    body: JSON.stringify({
+      model: s.model,
+      voice: voiceFor(text, s),
+      input: text,
+      speed: s.speed,
+      response_format: "wav",
+      // teeny-api's extensions for Piper voices; left out, the voice keeps its own.
+      ...(s.expressiveness !== null && { noise_scale: s.expressiveness }),
+      ...(s.rhythm !== null && { noise_w: s.rhythm }),
+      ...(s.wordPause !== null && { word_pause: s.wordPause }),
+    }),
     signal: abort.signal,
   }).then(async (r) => {
     if (!r.ok) throw new Error(`speech server: HTTP ${r.status} ${await r.text().catch(() => "")}`)
@@ -233,7 +253,7 @@ async function run(gen: number) {
       await new Promise<void>((done) => {
         source.onended = () => done()
         // A pause after each sentence, longer when speaking slower.
-        source.start(audioContext().currentTime + (playedOne ? SENTENCE_PAUSE / speechSettings().speed : 0))
+        source.start(audioContext().currentTime + (playedOne ? speechSettings().sentencePause / speechSettings().speed : 0))
         playedOne = true
       })
       if (playing === source) playing = undefined
