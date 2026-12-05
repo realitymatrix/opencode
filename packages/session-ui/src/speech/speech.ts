@@ -89,7 +89,11 @@ export const SPOKEN_REPLY_INSTRUCTION = [
   "URLs, file paths, command-line flags or code in the prose, and no symbols a speech engine would spell out (double",
   "dashes, slashes, arrows, underscores, backticks). Say numbers and symbols the way a person would say them aloud. Keep it",
   "concise. If code or a command is truly needed, put it in a fenced code block after the spoken part (it is not read",
-  "aloud) and mention it in words. This changes only how you write, not what you do.",
+  "aloud) and mention it in words.",
+  "Write the whole reply in the language of the user's latest message, and only that language: each language is read by",
+  "a different voice, so a mixed reply switches voices mid-sentence. Translate foreign titles and terms, or write foreign",
+  "names in that language's script (in Russian: Канье Уэст, Бордс оф Канада), rather than leaving words in another language.",
+  "This changes only how you write, not what you do.",
   "</system-reminder>",
 ].join("\n")
 
