@@ -23,12 +23,13 @@ export const SPEECH_DEFAULTS: SpeechSettings = {
   model: "piper",
   voiceRu: "ru_RU-dmitri-medium",
   voiceEn: "en_US-ryan-high",
-  speed: 1,
+  speed: 0.85,
   autoRead: false,
 }
 
 // Voices earlier builds defaulted to: saved settings that still hold them move to the current defaults.
-const OLD_DEFAULTS: Partial<Record<keyof SpeechSettings, string>> = {
+const OLD_DEFAULTS: Partial<Record<keyof SpeechSettings, string | number>> = {
+  speed: 1,
   voiceRu: "ru_RU-irina-medium",
   voiceEn: "en_US-lessac-medium",
 }
@@ -38,7 +39,7 @@ function load(): SpeechSettings {
     const raw = globalThis.localStorage?.getItem(STORAGE_KEY)
     if (!raw) return { ...SPEECH_DEFAULTS }
     const saved = JSON.parse(raw) as Partial<SpeechSettings>
-    for (const [key, old] of Object.entries(OLD_DEFAULTS) as [keyof SpeechSettings, string][])
+    for (const [key, old] of Object.entries(OLD_DEFAULTS) as [keyof SpeechSettings, string | number][])
       if (saved[key] === old) delete saved[key]
     return { ...SPEECH_DEFAULTS, ...saved }
   } catch {
@@ -125,6 +126,10 @@ function unsymbol(line: string) {
     .replace(/\s*(?:->|=>|→)\s*/g, " to ")
     .replace(/\s+(?:-{1,3}|[—–])\s+/g, ", ")
     .replace(/-{2,}|[—–]/g, ", ")
+    .replace(/(?<!\p{L})(and|и)\/(or|или)(?!\p{L})/giu, "$1 $2")
+    .replace(/(\p{L})\/(?=\p{L})/gu, (_, a: string) => `${a} ${/[Ѐ-ӿ]/.test(a) ? "или" : "or"} `)
+    .replace(/(\d)\/(?=\d)/g, "$1 of ")
+    .replace(/\//g, " ")
     .replace(/[`#*_~^=<>{}[\]\\@$]+/g, " ")
     .replace(/\s+([.,;:!?]+)(?=\s|$)/g, "$1")
     .replace(/(^|\s)[.,;:!?/]+(?=\s|$)/g, "$1")
@@ -153,6 +158,10 @@ export function voiceFor(sentence: string, settings: SpeechSettings) {
 // ---- Playback ----
 
 type Clip = { text: string; audio?: Promise<Blob> }
+
+// Silence before each sentence after the first, in seconds at speed 1.
+const SENTENCE_PAUSE = 0.35
+let playedOne = false
 
 let queue: Clip[] = []
 let generation = 0
@@ -223,7 +232,9 @@ async function run(gen: number) {
       playing = source
       await new Promise<void>((done) => {
         source.onended = () => done()
-        source.start()
+        // A pause after each sentence, longer when speaking slower.
+        source.start(audioContext().currentTime + (playedOne ? SENTENCE_PAUSE / speechSettings().speed : 0))
+        playedOne = true
       })
       if (playing === source) playing = undefined
     }
@@ -246,6 +257,7 @@ function enqueue(texts: string[]) {
 /** Stops whatever is being read. */
 export function stopSpeaking() {
   generation++
+  playedOne = false
   queue = []
   for (const a of aborts) a.abort()
   aborts = []

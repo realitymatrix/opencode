@@ -115,6 +115,7 @@ test("spoken-reply instruction follows auto-read", () => {
 test("male voices are the defaults", () => {
   expect(SPEECH_DEFAULTS.voiceRu).toBe("ru_RU-dmitri-medium")
   expect(SPEECH_DEFAULTS.voiceEn).toBe("en_US-ryan-high")
+  expect(SPEECH_DEFAULTS.speed).toBeLessThan(1)
 })
 
 describe("symbols a voice would spell out", () => {
@@ -129,4 +130,11 @@ describe("symbols a voice would spell out", () => {
   test("lone punctuation and stray symbols go", () => {
     expect(speakableText("It works . Really * fine ~ ok")).toBe("It works. Really fine ok")
   })
+})
+
+test("slashes are read as words, not spelled out", () => {
+  expect(speakableText("Use it and/or keep it, read/write access, step 2/3.")).toBe(
+    "Use it and or keep it, read or write access, step 2 of 3.",
+  )
+  expect(speakableText("Чтение/запись и/или нет.")).toBe("Чтение или запись и или нет.")
 })

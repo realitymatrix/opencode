@@ -135,7 +135,7 @@ const SpeechSection: Component = () => {
         </SettingsRow>
         <SettingsRow title={language.t("speech.settings.speed.title")} description={language.t("speech.settings.speed.description")}>
           <Select
-            options={["0.75", "1", "1.25", "1.5", "2"]}
+            options={["0.6", "0.7", "0.75", "0.85", "1", "1.25", "1.5", "2"]}
             current={String(speechSettings().speed)}
             label={(v) => `${v}×`}
             onSelect={(v) => v && setSpeechSettings({ speed: Number(v) })}
