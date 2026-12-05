@@ -29,7 +29,7 @@ const STORAGE_KEY = "opencode.speech"
 export const SPEECH_DEFAULTS: SpeechSettings = {
   url: "http://127.0.0.1:8880",
   model: "piper",
-  voiceRu: "ru_RU-dmitri-medium",
+  voiceRu: "ru_RU-vosk-4",
   voiceEn: "en_US-ryan-high",
   speed: 1,
   expressiveness: null,
@@ -46,6 +46,14 @@ const OLD_DEFAULTS: Partial<Record<keyof SpeechSettings, string | number>> = {
   voiceEn: "en_US-lessac-medium",
 }
 
+// Piper's Russian voices, replaced by Vosk's speakers: a saved one moves to the default.
+const RETIRED_RU = /^ru_RU-(dmitri|denis|ruslan|irina)-/
+
+/** The speech server's model for a voice: Vosk's speakers are served as `vosk`, the rest by `s.model`. */
+export function modelFor(voice: string, s: Pick<SpeechSettings, "model">): string {
+  return voice.startsWith("ru_RU-vosk-") ? "vosk" : s.model
+}
+
 function load(): SpeechSettings {
   try {
     const raw = globalThis.localStorage?.getItem(STORAGE_KEY)
@@ -53,6 +61,7 @@ function load(): SpeechSettings {
     const saved = JSON.parse(raw) as Partial<SpeechSettings>
     for (const [key, old] of Object.entries(OLD_DEFAULTS) as [keyof SpeechSettings, string | number][])
       if (saved[key] === old) delete saved[key]
+    if (typeof saved.voiceRu === "string" && RETIRED_RU.test(saved.voiceRu)) delete saved.voiceRu
     return { ...SPEECH_DEFAULTS, ...saved }
   } catch {
     return { ...SPEECH_DEFAULTS }
@@ -208,12 +217,13 @@ function fetchClip(text: string): Promise<Blob> {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
-      model: s.model,
+      model: modelFor(voiceFor(text, s), s),
       voice: voiceFor(text, s),
       input: text,
       speed: s.speed,
       response_format: "wav",
-      // teeny-api's extensions for Piper voices; left out, the voice keeps its own.
+      // teeny-api's extensions; left out, the voice keeps its own. Vosk takes noise_scale as its
+      // noise level and has no counterpart for the other two.
       ...(s.expressiveness !== null && { noise_scale: s.expressiveness }),
       ...(s.rhythm !== null && { noise_w: s.rhythm }),
       ...(s.wordPause !== null && { word_pause: s.wordPause }),

@@ -997,6 +997,8 @@ export const dict = {
   "speech.settings.voiceEn": "English voice",
   "speech.settings.voice.description": "Sentences with Cyrillic use the Russian voice; the rest use the English one.",
   "speech.settings.voiceDefault": "Voice default",
+  "speech.settings.voiceMale": "male",
+  "speech.settings.voiceFemale": "female",
   "speech.settings.seconds": "s",
   "speech.settings.expressiveness.title": "Expressiveness",
   "speech.settings.expressiveness.description": "How much the intonation varies: lower is flatter and steadier, higher livelier.",

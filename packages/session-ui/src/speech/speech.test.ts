@@ -4,6 +4,7 @@ import {
   SPEECH_DEFAULTS,
   SPOKEN_REPLY_INSTRUCTION,
   joinWavs,
+  modelFor,
   sentences,
   setSpeechSettings,
   speakableText,
@@ -115,7 +116,7 @@ test("the language rule always goes, the spoken style only with auto-read", () =
 })
 
 test("male voices are the defaults", () => {
-  expect(SPEECH_DEFAULTS.voiceRu).toBe("ru_RU-dmitri-medium")
+  expect(SPEECH_DEFAULTS.voiceRu).toBe("ru_RU-vosk-4") // Vosk speaker 4, male
   expect(SPEECH_DEFAULTS.voiceEn).toBe("en_US-ryan-high")
   expect(SPEECH_DEFAULTS.speed).toBe(1)
 })
@@ -139,4 +140,12 @@ test("slashes are read as words, not spelled out", () => {
     "Use it and or keep it, read or write access, step 2 of 3.",
   )
   expect(speakableText("Чтение/запись и/или нет.")).toBe("Чтение или запись и или нет.")
+})
+
+describe("modelFor", () => {
+  test("routes Vosk speakers to the vosk model and the rest to the setting", () => {
+    expect(modelFor("ru_RU-vosk-4", { model: "piper" })).toBe("vosk")
+    expect(modelFor("en_US-ryan-high", { model: "piper" })).toBe("piper")
+    expect(SPEECH_DEFAULTS.voiceRu).toBe("ru_RU-vosk-4")
+  })
 })

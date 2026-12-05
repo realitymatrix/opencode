@@ -1353,6 +1353,8 @@ export const dict = {
   "speech.settings.voiceEn": "Английский голос",
   "speech.settings.voice.description": "Предложения с кириллицей читает русский голос, остальные — английский.",
   "speech.settings.voiceDefault": "Как у голоса",
+  "speech.settings.voiceMale": "мужской",
+  "speech.settings.voiceFemale": "женский",
   "speech.settings.seconds": "с",
   "speech.settings.expressiveness.title": "Выразительность",
   "speech.settings.expressiveness.description": "Насколько меняется интонация: меньше — ровнее, больше — живее.",

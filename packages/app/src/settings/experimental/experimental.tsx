@@ -98,7 +98,9 @@ export const SettingsExperimental: Component = () => {
 }
 
 // The voices serve.sh loads into the local speech server.
-const RU_VOICES = ["ru_RU-dmitri-medium", "ru_RU-denis-medium", "ru_RU-ruslan-medium", "ru_RU-irina-medium"]
+// Vosk's five speakers: 3 and 4 are male, 0 to 2 female.
+const RU_VOICES = ["ru_RU-vosk-4", "ru_RU-vosk-3", "ru_RU-vosk-0", "ru_RU-vosk-1", "ru_RU-vosk-2"]
+const MALE_VOSK = new Set(["ru_RU-vosk-3", "ru_RU-vosk-4"])
 const EN_VOICES = ["en_US-ryan-high", "en_US-lessac-medium"]
 
 /** Read-aloud: the local speech server, a voice per language, speed and auto-read. */
@@ -117,7 +119,12 @@ const SpeechSection: Component = () => {
     <Select
       options={known.includes(speechSettings()[key]) ? known : [...known, speechSettings()[key]]}
       current={speechSettings()[key]}
-      label={(v) => v}
+      label={(v) => {
+        const vosk = /^ru_RU-vosk-(\d+)$/.exec(v)
+        if (!vosk) return v
+        const voice = MALE_VOSK.has(v) ? language.t("speech.settings.voiceMale") : language.t("speech.settings.voiceFemale")
+        return `Vosk ${vosk[1]} · ${voice}`
+      }}
       onSelect={(v) => v && setSpeechSettings({ [key]: v } as Partial<SpeechSettings>)}
       placement="bottom-end"
       gutter={6}
