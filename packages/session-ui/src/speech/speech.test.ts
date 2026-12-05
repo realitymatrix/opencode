@@ -116,3 +116,17 @@ test("male voices are the defaults", () => {
   expect(SPEECH_DEFAULTS.voiceRu).toBe("ru_RU-dmitri-medium")
   expect(SPEECH_DEFAULTS.voiceEn).toBe("en_US-ryan-high")
 })
+
+describe("symbols a voice would spell out", () => {
+  test("drops command-like inline code and keeps plain names", () => {
+    expect(speakableText("Run `nsh init my-app --template ts`, then open `Settings`.")).toBe("Run, then open Settings.")
+  })
+
+  test("flags, double dashes and arrows in prose", () => {
+    expect(speakableText("Use --release -- it is faster -> done.")).toBe("Use release, it is faster to done.")
+  })
+
+  test("lone punctuation and stray symbols go", () => {
+    expect(speakableText("It works . Really * fine ~ ok")).toBe("It works. Really fine ok")
+  })
+})

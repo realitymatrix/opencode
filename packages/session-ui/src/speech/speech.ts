@@ -73,7 +73,8 @@ export const SPOKEN_REPLY_INSTRUCTION = [
   "<system-reminder>",
   "The user listens to your replies through text-to-speech. Write the reply to them as natural spoken conversation:",
   "plain sentences in the user's language, no markdown headings, bullet lists, tables or bold, no emoji, and no raw",
-  "URLs, file paths or code in the prose. Say numbers and symbols the way a person would say them aloud. Keep it",
+  "URLs, file paths, command-line flags or code in the prose, and no symbols a speech engine would spell out (double",
+  "dashes, slashes, arrows, underscores, backticks). Say numbers and symbols the way a person would say them aloud. Keep it",
   "concise. If code or a command is truly needed, put it in a fenced code block after the spoken part (it is not read",
   "aloud) and mention it in words. This changes only how you write, not what you do.",
   "</system-reminder>",
@@ -97,7 +98,7 @@ export function speakableText(markdown: string): string {
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/https?:\/\/\S+/g, "")
-    .replace(/`([^`\n]*)`/g, "$1")
+    .replace(/`([^`\n]*)`/g, (_, code: string) => (isCodeLike(code) ? " " : code))
     .replace(/^[ \t]*#{1,6}[ \t]+/gm, "")
     .replace(/^[ \t]*>[ \t]?/gm, "")
     .replace(/^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/gm, "")
@@ -105,6 +106,30 @@ export function speakableText(markdown: string): string {
     .replace(/\|/g, ", ")
     .replace(/(\*\*|__|\*|_|~~)(?=\S)([^\n]*?\S)\1/g, "$2")
     .replace(/^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*$/gm, "")
+    .split("\n")
+    .map(unsymbol)
+    .join("\n")
+}
+
+// Inline code that is a command, flag, path or expression rather than a word or name: said aloud it is
+// a string of "dash dash", "slash" and "dot".
+function isCodeLike(code: string) {
+  return /(^|\s)--?\w|[\/\\=<>{}()\[\];$|&]|\.\w+\(|^\S+\.\w{1,5}$/.test(code.trim())
+}
+
+// The symbols a speech engine would spell out, in prose: flags lose their dashes, arrows become "to", a
+// dash between words is a pause, and stray symbols and lone punctuation go.
+function unsymbol(line: string) {
+  return line
+    .replace(/(^|\s)--?(?=[\p{L}\d])/gu, "$1")
+    .replace(/\s*(?:->|=>|→)\s*/g, " to ")
+    .replace(/\s+(?:-{1,3}|[—–])\s+/g, ", ")
+    .replace(/-{2,}|[—–]/g, ", ")
+    .replace(/[`#*_~^=<>{}[\]\\@$]+/g, " ")
+    .replace(/\s+([.,;:!?]+)(?=\s|$)/g, "$1")
+    .replace(/(^|\s)[.,;:!?/]+(?=\s|$)/g, "$1")
+    .replace(/,(\s*,)+/g, ",")
+    .replace(/[ \t]{2,}/g, " ")
 }
 
 // A sentence longer than this is split again at , ; : or a dash: shorter clips start sooner, and
