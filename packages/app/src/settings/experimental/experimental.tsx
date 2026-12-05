@@ -97,15 +97,30 @@ export const SettingsExperimental: Component = () => {
   )
 }
 
+// The voices serve.sh loads into the local speech server.
+const RU_VOICES = ["ru_RU-dmitri-medium", "ru_RU-denis-medium", "ru_RU-ruslan-medium", "ru_RU-irina-medium"]
+const EN_VOICES = ["en_US-ryan-high", "en_US-lessac-medium"]
+
 /** Read-aloud: the local speech server, a voice per language, speed and auto-read. */
 const SpeechSection: Component = () => {
   const language = useLanguage()
-  const text = (key: "url" | "voiceRu" | "voiceEn") => (
+  const text = (key: "url") => (
     <TextInput
       appearance="small"
       value={speechSettings()[key]}
       spellcheck={false}
       onChange={(e) => setSpeechSettings({ [key]: e.currentTarget.value.trim() } as Partial<SpeechSettings>)}
+    />
+  )
+  // The voices the local speech server loads; a voice saved from elsewhere stays listed.
+  const voice = (key: "voiceRu" | "voiceEn", known: string[]) => (
+    <Select
+      options={known.includes(speechSettings()[key]) ? known : [...known, speechSettings()[key]]}
+      current={speechSettings()[key]}
+      label={(v) => v}
+      onSelect={(v) => v && setSpeechSettings({ [key]: v } as Partial<SpeechSettings>)}
+      placement="bottom-end"
+      gutter={6}
     />
   )
 
@@ -128,14 +143,14 @@ const SpeechSection: Component = () => {
           {text("url")}
         </SettingsRow>
         <SettingsRow title={language.t("speech.settings.voiceRu")} description={language.t("speech.settings.voice.description")}>
-          {text("voiceRu")}
+          {voice("voiceRu", RU_VOICES)}
         </SettingsRow>
         <SettingsRow title={language.t("speech.settings.voiceEn")} description={language.t("speech.settings.voice.description")}>
-          {text("voiceEn")}
+          {voice("voiceEn", EN_VOICES)}
         </SettingsRow>
         <SettingsRow title={language.t("speech.settings.speed.title")} description={language.t("speech.settings.speed.description")}>
           <Select
-            options={["0.6", "0.7", "0.75", "0.85", "1", "1.25", "1.5", "2"]}
+            options={["0.75", "1", "1.25", "1.5", "2"]}
             current={String(speechSettings().speed)}
             label={(v) => `${v}×`}
             onSelect={(v) => v && setSpeechSettings({ speed: Number(v) })}

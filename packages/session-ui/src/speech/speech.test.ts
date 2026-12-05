@@ -115,7 +115,7 @@ test("spoken-reply instruction follows auto-read", () => {
 test("male voices are the defaults", () => {
   expect(SPEECH_DEFAULTS.voiceRu).toBe("ru_RU-dmitri-medium")
   expect(SPEECH_DEFAULTS.voiceEn).toBe("en_US-ryan-high")
-  expect(SPEECH_DEFAULTS.speed).toBeLessThan(1)
+  expect(SPEECH_DEFAULTS.speed).toBe(1)
 })
 
 describe("symbols a voice would spell out", () => {

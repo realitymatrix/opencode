@@ -23,13 +23,13 @@ export const SPEECH_DEFAULTS: SpeechSettings = {
   model: "piper",
   voiceRu: "ru_RU-dmitri-medium",
   voiceEn: "en_US-ryan-high",
-  speed: 0.85,
+  speed: 1,
   autoRead: false,
 }
 
 // Voices earlier builds defaulted to: saved settings that still hold them move to the current defaults.
 const OLD_DEFAULTS: Partial<Record<keyof SpeechSettings, string | number>> = {
-  speed: 1,
+  speed: 0.85,
   voiceRu: "ru_RU-irina-medium",
   voiceEn: "en_US-lessac-medium",
 }
