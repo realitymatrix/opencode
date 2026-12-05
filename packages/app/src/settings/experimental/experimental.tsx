@@ -5,6 +5,8 @@ import { useLanguage } from "@/runtime/i18n/language"
 import { SettingsList } from "@/settings/list"
 import { useSettings } from "@/settings/model"
 import { SettingsRow } from "@/settings/row"
+import { TextInput } from "@opencode/ui/text-input"
+import { setSpeechSettings, speechSettings, type SpeechSettings } from "@opencode/session-ui/speech"
 import "@/settings/settings.css"
 
 export const experimentalSettingsAvailable = true
@@ -89,7 +91,59 @@ export const SettingsExperimental: Component = () => {
             </Show>
           </SettingsList>
         </div>
+        <SpeechSection />
       </div>
     </>
+  )
+}
+
+/** Read-aloud: the local speech server, a voice per language, speed and auto-read. */
+const SpeechSection: Component = () => {
+  const language = useLanguage()
+  const text = (key: "url" | "voiceRu" | "voiceEn") => (
+    <TextInput
+      appearance="small"
+      value={speechSettings()[key]}
+      spellcheck={false}
+      onChange={(e) => setSpeechSettings({ [key]: e.currentTarget.value.trim() } as Partial<SpeechSettings>)}
+    />
+  )
+
+  return (
+    <div class="settings-section">
+      <h3 class="settings-section-title">{language.t("speech.settings.title")}</h3>
+      <SettingsList>
+        <SettingsRow title={language.t("speech.autoRead.title")} description={language.t("speech.autoRead.description")}>
+          <div data-action="settings-speech-auto-read">
+            <Switch
+              checked={speechSettings().autoRead}
+              onChange={(checked) => setSpeechSettings({ autoRead: checked })}
+              hideLabel
+            >
+              {language.t("speech.autoRead.title")}
+            </Switch>
+          </div>
+        </SettingsRow>
+        <SettingsRow title={language.t("speech.settings.url.title")} description={language.t("speech.settings.url.description")}>
+          {text("url")}
+        </SettingsRow>
+        <SettingsRow title={language.t("speech.settings.voiceRu")} description={language.t("speech.settings.voice.description")}>
+          {text("voiceRu")}
+        </SettingsRow>
+        <SettingsRow title={language.t("speech.settings.voiceEn")} description={language.t("speech.settings.voice.description")}>
+          {text("voiceEn")}
+        </SettingsRow>
+        <SettingsRow title={language.t("speech.settings.speed.title")} description={language.t("speech.settings.speed.description")}>
+          <Select
+            options={["0.75", "1", "1.25", "1.5", "2"]}
+            current={String(speechSettings().speed)}
+            label={(v) => `${v}×`}
+            onSelect={(v) => v && setSpeechSettings({ speed: Number(v) })}
+            placement="bottom-end"
+            gutter={6}
+          />
+        </SettingsRow>
+      </SettingsList>
+    </div>
   )
 }

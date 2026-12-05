@@ -9,6 +9,7 @@ import { Match } from "effect"
 import { createEffect, createMemo, on, onCleanup, onMount, Show, untrack, type Accessor } from "solid-js"
 import { Composer } from "@/composer/composer"
 import { VoiceComposer } from "@/voice/composer"
+import { ReadAloudBar } from "@/voice/read-aloud"
 import { useComposerState } from "@/composer/persistence"
 import { createComposerControls } from "@/composer/selection"
 import { setCursorPosition } from "@/composer/editor/dom"
@@ -704,6 +705,7 @@ export function ActiveSessionComposerRegion(props: {
                     suggestionBoundary={props.suggestionBoundary}
                   />
                 </VoiceComposer>
+                <ReadAloudBar />
               </Show>
             </div>
           }

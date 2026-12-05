@@ -86,6 +86,7 @@ import {
   type PacedTextEvent,
 } from "./paced-text-machine"
 import { createCopyFeedback, writeClipboard } from "../components/copy"
+import { followPart, speakingPart, speechSettings, toggleReadAloud } from "../speech/speech"
 
 type MetaItem = { label: string; variant?: boolean }
 
@@ -1134,6 +1135,14 @@ export function AssistantTextContent(props: {
     })
   })
 
+  // Auto-read follows a part only if it was still streaming when it appeared, so history is never read.
+  const live = props.message.time.completed === undefined
+  createEffect(() => {
+    if (!live || !speechSettings().autoRead) return
+    followPart(props.id, props.text, props.message.time.completed !== undefined)
+  })
+  const reading = () => speakingPart() === props.id
+
   const copy = createCopyFeedback()
 
   return (
@@ -1178,6 +1187,17 @@ export function AssistantTextContent(props: {
           onClick={() => copy.copy(props.text)}
           aria-label={copy.copied() ? i18n.t("ui.message.copied") : i18n.t("ui.message.copyResponse")}
         />
+        <Tooltip appearance="compact" value={i18n.t(reading() ? "ui.message.stopReading" : "ui.message.readAloud")} placement="top" gutter={4}>
+          <IconButton
+            icon={<Icon name={reading() ? "stop" : "outline-audio"} />}
+            size="small"
+            variant="ghost-muted"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => toggleReadAloud(props.id, props.text)}
+            aria-label={i18n.t(reading() ? "ui.message.stopReading" : "ui.message.readAloud")}
+            aria-pressed={reading()}
+          />
+        </Tooltip>
         <Show when={meta().length > 0}>
           <span data-slot="text-part-meta">
             <MetaItems items={meta()} slot="text-part" />
