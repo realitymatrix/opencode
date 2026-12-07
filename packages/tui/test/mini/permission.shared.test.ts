@@ -119,7 +119,7 @@ describe("run permission shared", () => {
     })
 
     expect(permissionInfo(req({ action: "doom_loop" }))).toMatchObject({
-      title: "Continue after repeated failures",
+      title: "Continue a repeated tool call",
     })
 
     expect(permissionInfo(req({ action: "custom_tool" }))).toMatchObject({

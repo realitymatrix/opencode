@@ -126,6 +126,69 @@ export interface Snapshot {
 
 export class Service extends Context.Service<Service, Interface>()("@opencode/Tool") {}
 
+/**
+ * A call whose last `DOOM_LOOP_THRESHOLD - 1` runs, with the same input and within the session's last
+ * `DOOM_LOOP_WINDOW` calls, all gave the same result asks `doom_loop` before it runs again. Running a command again
+ * after an edit is normal, so a repeat only counts while its result doesn't change.
+ */
+export const DOOM_LOOP_THRESHOLD = 3
+export const DOOM_LOOP_WINDOW = 12
+
+/** JSON with object keys sorted, so the same input written in another key order still counts as a repeat. */
+export const stableKey = (value: unknown): string => {
+  if (Array.isArray(value)) return `[${value.map(stableKey).join(",")}]`
+  if (isRecord(value))
+    return `{${Object.keys(value)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableKey(value[key])}`)
+      .join(",")}}`
+  return JSON.stringify(value) ?? "null"
+}
+
+/** FNV-1a, so a result is remembered as a short hash rather than its whole text. */
+export const resultHash = (value: unknown) => {
+  const text = stableKey(value)
+  let hash = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193)
+  return (hash >>> 0).toString(16)
+}
+
+interface Run {
+  readonly call: string
+  readonly key: string
+  readonly result: string
+}
+
+/** Each session's recent calls and what they returned, newest last. */
+export const repeatTracker = (window = DOOM_LOOP_WINDOW, threshold = DOOM_LOOP_THRESHOLD) => {
+  const recent = new Map<string, Run[]>()
+  return {
+    /** How many earlier runs of `key` gave one and the same result, once that reaches `threshold - 1`; else 0. */
+    looping(sessionID: string, key: string) {
+      const runs = (recent.get(sessionID) ?? []).filter((run) => run.key === key)
+      if (runs.length < threshold - 1) return 0
+      return runs.every((run) => run.result === runs[0]!.result) ? runs.length : 0
+    },
+    /** Notes a finished run; a call run again under the same ID (a retry, not a new call) is noted once. */
+    record(sessionID: string, call: string, key: string, result: string) {
+      const history = recent.get(sessionID) ?? []
+      if (history.some((run) => run.call === call)) return
+      history.push({ call, key, result })
+      if (history.length > window) history.splice(0, history.length - window)
+      recent.set(sessionID, history)
+    },
+    /** Drops the runs of a call the user let continue, so it counts from zero again. */
+    forget(sessionID: string, key: string) {
+      const history = recent.get(sessionID)
+      if (history)
+        recent.set(
+          sessionID,
+          history.filter((run) => run.key !== key),
+        )
+    },
+  }
+}
+
 const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
@@ -176,6 +239,31 @@ const layer = Layer.effect(
         input,
       })
 
+    // A model stuck in a loop makes the same call again and again and gets the same result each time. Before such a
+    // call runs once more the `doom_loop` permission decides: ask (the default) lets the user stop or continue, deny
+    // turns the call into an error the model reads, allow turns the guard off.
+    const repeats = repeatTracker()
+    const guardRepeats = Effect.fnUntraced(function* (name: string, key: string, input: unknown, context: Call) {
+      const count = repeats.looping(context.sessionID, key)
+      if (count === 0) return
+      const message = `Repeated call stopped: ${name} was already called ${count} times with this exact input and gave the same result each time. Use that result, or try something different.`
+      yield* permission
+        .assert({
+          action: "doom_loop",
+          resources: [name],
+          metadata: { tool: name, input, repeats: count + 1 },
+          ...Permission.invocation(context),
+        })
+        .pipe(
+          Effect.catchTags({
+            "Permission.BlockedError": (error) => Effect.fail(new Tool.Error({ message, error })),
+            "Permission.CorrectedError": (error) => Effect.fail(new Tool.Error({ message: error.feedback, error })),
+            "Session.NotFoundError": () => Effect.void,
+          }),
+        )
+      repeats.forget(context.sessionID, key)
+    })
+
     const executeTool = Effect.fn("Tool.execute")(function* (
       tool: Tool.Info,
       name: string,
@@ -189,10 +277,20 @@ const layer = Layer.effect(
         "session.id": context.sessionID,
         "gen_ai.agent.name": context.agent,
       })
+      const guarded = context.codemode !== true
+      const key = `${name}\0${stableKey(input)}`
+      if (guarded) yield* guardRepeats(name, key, input, context)
       const execution = yield* execute(tool, input, { ...context, tool: calls(reachable, context) }).pipe(
         Effect.map((value) => ({ value })),
         Effect.catchTag("Tool.Error", (failure) => Effect.succeed({ failure })),
       )
+      if (guarded)
+        repeats.record(
+          context.sessionID,
+          context.id,
+          key,
+          resultHash("failure" in execution ? { error: execution.failure.message } : execution.value.content),
+        )
       const base = {
         tool: name,
         info: tool,

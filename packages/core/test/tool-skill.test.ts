@@ -89,21 +89,24 @@ describe("SkillTool", () => {
           const assertions: Permission.AssertInput[] = []
           let deny = false
           const permission = permissionLayer({
+            // These calls repeat on purpose; the doom loop guard is tested in tool-doom-loop.test.ts.
             assert: (input) =>
-              Effect.sync(() => assertions.push(input)).pipe(
-                Effect.andThen(
-                  deny
-                    ? Effect.fail(
-                        new Permission.BlockedError({
-                          rules: [],
-                          permission: input.action,
-                          resources: input.resources,
-                          reason: "Blocked by Acme's policy",
-                        }),
-                      )
-                    : Effect.void,
-                ),
-              ),
+              input.action === "doom_loop"
+                ? Effect.void
+                : Effect.sync(() => assertions.push(input)).pipe(
+                    Effect.andThen(
+                      deny
+                        ? Effect.fail(
+                            new Permission.BlockedError({
+                              rules: [],
+                              permission: input.action,
+                              resources: input.resources,
+                              reason: "Blocked by Acme's policy",
+                            }),
+                          )
+                        : Effect.void,
+                    ),
+                  ),
           })
           const skills = Layer.mock(Skill.Service, {
             get: (id) => Effect.succeed(current.find((skill) => skill.id === id)),

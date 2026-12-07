@@ -131,8 +131,8 @@ export function permissionPresentation(
   if (action === "doom_loop") {
     return {
       icon: "⟳",
-      title: "Continue after repeated failures",
-      lines: ["This keeps the session running despite repeated failures."],
+      title: "Continue a repeated tool call",
+      lines: ["The model made the same call with the same input several times; it may be stuck in a loop."],
     }
   }
 

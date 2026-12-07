@@ -902,7 +902,10 @@ describe("ShellTool ordinary shell syntax", () => {
             const agents = yield* Agent.Service
             yield* agents.transform((editor) =>
               editor.update(toolIdentity.agent, (agent) => {
-                agent.permissions = [{ action: "shell", resource: command, effect: "deny" }]
+                agent.permissions = [
+                  { action: "shell", resource: command, effect: "deny" },
+                  { action: "doom_loop", resource: "*", effect: "allow" },
+                ]
               }),
             )
             const denied = yield* runPermissionCommand(registry, command, marker, [])
