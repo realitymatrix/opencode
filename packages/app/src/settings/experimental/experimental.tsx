@@ -101,7 +101,17 @@ export const SettingsExperimental: Component = () => {
 // Vosk's five speakers: 3 and 4 are male, 0 to 2 female.
 const RU_VOICES = ["ru_RU-vosk-4", "ru_RU-vosk-3", "ru_RU-vosk-0", "ru_RU-vosk-1", "ru_RU-vosk-2"]
 const MALE_VOSK = new Set(["ru_RU-vosk-3", "ru_RU-vosk-4"])
-const EN_VOICES = ["en_US-ryan-high", "en_US-lessac-medium"]
+const EN_VOICES = [
+  "en_US-ryan-high",
+  "en_US-lessac-high",
+  "en_US-ljspeech-high",
+  "en_GB-cori-high",
+  "en_US-lessac-medium",
+  "en_US-amy-medium",
+  "en_US-joe-medium",
+  "en_GB-alan-medium",
+  "en_GB-alba-medium",
+]
 
 /** Read-aloud: the local speech server, a voice per language, speed and auto-read. */
 const SpeechSection: Component = () => {
