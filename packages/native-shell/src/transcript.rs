@@ -11,6 +11,8 @@ pub enum Kind {
     Reasoning,
     Tool,
     Permission,
+    /// `Agent · model · time` after an assistant step; `title` is the agent.
+    Footer,
     Error,
 }
 

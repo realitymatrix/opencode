@@ -7,7 +7,6 @@ mod ui;
 
 use std::sync::mpsc::channel;
 
-use nsh_base::theme;
 use nsh_core::element::desktop::window as app_window;
 use nsh_core::prelude::*;
 
@@ -25,5 +24,5 @@ pub fn App() -> impl IntoElement {
     app_window()
         .id("main")
         .title("OpenCode Native Shell".to_owned())
-        .content(move || view().flex_1().bg(move || theme().background).child(ui::screen(cmd_tx.clone(), ev_rx.clone())))
+        .content(move || view().flex_1().child(ui::screen(cmd_tx.clone(), ev_rx.clone())))
 }

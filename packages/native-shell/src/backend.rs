@@ -55,6 +55,10 @@ pub struct Agent {
     pub primary: bool,
     /// Can be delegated to.
     pub subagent: bool,
+    /// `#rrggbb` the agent sets, if any.
+    pub color: Option<String>,
+    /// The agent's own system prompt, as the server runs it.
+    pub system: String,
 }
 
 /// To the UI.
@@ -68,6 +72,8 @@ pub enum Ev {
     Child { id: String, parent: String, title: String },
     Title { session: String, title: String },
     Agent(String),
+    /// The model the root session uses (`provider/model`).
+    Model(String),
     Busy { session: String, busy: bool },
     /// Insert or replace an item of a session's transcript.
     Item { session: String, item: Item },
@@ -108,6 +114,8 @@ struct Live {
     text: HashMap<String, String>,
     /// Tool name per call id (from the input start).
     tools: HashMap<String, String>,
+    /// Agent, model and start of each running step, per assistant message.
+    steps: HashMap<String, (String, String, std::time::Instant)>,
     system: String,
 }
 
@@ -137,6 +145,8 @@ async fn run(mut cmds: UnboundedReceiver<Cmd>, ev: Sender<Ev>) -> Result<(), Str
                     subagent: matches!(a.mode, AgentInfoMode::Subagent | AgentInfoMode::All),
                     name: a.name,
                     description: a.description.unwrap_or_default(),
+                    color: a.color.as_ref().map(|c| c.as_str().to_owned()),
+                    system: a.system.unwrap_or_default(),
                 })
                 .collect();
             let _ = ev.send(Ev::Agents(agents));
@@ -150,7 +160,7 @@ async fn run(mut cmds: UnboundedReceiver<Cmd>, ev: Sender<Ev>) -> Result<(), Str
     let sub = client.event_subscribe(&EventSubscribeInput::default()).await.map_err(|e| e.error_message())?;
     let mut events = Box::pin(sub.events(|| {}));
 
-    let mut live = Live { root: SessionID::default(), sessions: HashSet::new(), text: HashMap::new(), tools: HashMap::new(), system: String::new() };
+    let mut live = Live { root: SessionID::default(), sessions: HashSet::new(), text: HashMap::new(), tools: HashMap::new(), steps: HashMap::new(), system: String::new() };
     new_root(&client, &mut live, &ev).await?;
     let _ = ev.send(Ev::Status("Ready".into()));
 
@@ -231,6 +241,9 @@ async fn new_root(client: &Client, live: &mut Live, ev: &Sender<Ev>) -> Result<(
     live.sessions.insert(info.id.as_str().to_owned());
     live.text.clear();
     live.tools.clear();
+    if let Some(model) = info.model.as_ref() {
+        let _ = ev.send(Ev::Model(model_name(model)));
+    }
     let _ = ev.send(Ev::Root {
         id: info.id.as_str().to_owned(),
         title: info.title.clone().unwrap_or_else(|| "New session".into()),
@@ -301,6 +314,27 @@ fn on_event(e: V2Event, live: &mut Live, ev: &Sender<Ev>) {
         V2Event::SessionRenamed(r) if known(&r.data.session_id, live) => {
             send(Ev::Title { session: r.data.session_id.as_str().to_owned(), title: r.data.title.clone() });
         }
+        V2Event::SessionModelSelected(s) if s.data.session_id == live.root => send(Ev::Model(model_name(&s.data.model))),
+        V2Event::SessionStepStarted(s) if known(&s.data.session_id, live) => {
+            let model = model_name(&s.data.model);
+            if s.data.session_id == live.root {
+                send(Ev::Model(model.clone()));
+            }
+            live.steps.insert(s.data.assistant_message_id.as_str().to_owned(), (s.data.agent.as_str().to_owned(), model, std::time::Instant::now()));
+        }
+        V2Event::SessionStepEnded(s) if known(&s.data.session_id, live) => {
+            let id = s.data.assistant_message_id.as_str().to_owned();
+            if let Some((agent, model, at)) = live.steps.remove(&id) {
+                let secs = at.elapsed().as_secs_f64();
+                let mut text = format!("{} · {model} · {secs:.1}s", title_case(&agent));
+                if s.data.tokens.output > 0.0 && secs > 0.0 {
+                    text.push_str(&format!(" · {:.1} tok/s", s.data.tokens.output / secs));
+                }
+                let mut it = Item::new(format!("footer:{id}"), Kind::Footer, &agent, text);
+                it.state = State::Done;
+                send(item(&s.data.session_id, it));
+            }
+        }
         V2Event::SessionAgentSelected(a) if a.data.session_id == live.root => send(Ev::Agent(a.data.agent.as_str().to_owned())),
         V2Event::SessionTextDelta(d) if known(&d.data.session_id, live) => {
             let id = format!("text:{}:{}", d.data.assistant_message_id.as_str(), d.data.ordinal);
@@ -367,7 +401,14 @@ fn on_event(e: V2Event, live: &mut Live, ev: &Sender<Ev>) {
         V2Event::SessionIdle(s) if known(&s.data.session_id, live) => send(Ev::Busy { session: s.data.session_id.as_str().to_owned(), busy: false }),
         V2Event::SessionExecutionFailed(s) if known(&s.data.session_id, live) => {
             send(Ev::Busy { session: s.data.session_id.as_str().to_owned(), busy: false });
-            send(Ev::Error("The request failed".into()));
+            send(item(&s.data.session_id, error_item(&format!("exec:{}", s.data.session_id.as_str()), &s.data.error.message)));
+        }
+        V2Event::SessionStepFailed(s) if known(&s.data.session_id, live) => {
+            live.steps.remove(s.data.assistant_message_id.as_str());
+            send(item(&s.data.session_id, error_item(&format!("step:{}", s.data.assistant_message_id.as_str()), &s.data.error.message)));
+        }
+        V2Event::SessionRetryScheduled(r) if known(&r.data.session_id, live) => {
+            send(Ev::Status(format!("Retrying (attempt {}): {}", r.data.attempt, r.data.error.message)));
         }
         V2Event::SessionExecutionInterrupted(s) if known(&s.data.session_id, live) => {
             send(Ev::Busy { session: s.data.session_id.as_str().to_owned(), busy: false });
@@ -375,4 +416,20 @@ fn on_event(e: V2Event, live: &mut Live, ev: &Sender<Ev>) {
         }
         _ => {}
     }
+}
+
+fn model_name(m: &ModelRef) -> String {
+    format!("{}/{}", m.provider_id.as_str(), m.id)
+}
+
+pub fn title_case(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+}
+
+/// An error shown in the transcript (`Error: …`), once per id.
+fn error_item(id: &str, message: &str) -> Item {
+    let mut it = Item::new(id, Kind::Error, "", message);
+    it.state = State::Failed;
+    it
 }
