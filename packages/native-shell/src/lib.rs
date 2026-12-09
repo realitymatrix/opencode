@@ -24,5 +24,6 @@ pub fn App() -> impl IntoElement {
     let ev_rx = std::rc::Rc::new(ev_rx);
     app_window()
         .id("main")
+        .title("OpenCode Native Shell".to_owned())
         .content(move || view().flex_1().bg(move || theme().background).child(ui::screen(cmd_tx.clone(), ev_rx.clone())))
 }

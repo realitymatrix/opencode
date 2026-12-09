@@ -2115,6 +2115,7 @@ version = "0.1.0"
 dependencies = [
  "env_logger",
  "futures-util",
+ "indexmap",
  "nsh-base",
  "nsh-core",
  "nsh-platform-linux",
@@ -2123,6 +2124,7 @@ dependencies = [
  "opencode-api",
  "opencode-local",
  "opencode-service",
+ "serde_json",
  "tokio",
 ]
 
